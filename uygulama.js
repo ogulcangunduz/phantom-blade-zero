@@ -13,19 +13,35 @@ const SOYLE = { H: "hafif saldırı", A: "ağır saldırı", O: "infaz ve etkile
 let plat = oku("tus", "ps") === "xbox" ? "xbox" : "ps", buldum = new Set(oku("buldum", [])), tarz = "yeni";
 const F = { q: "", tip: "", stil: "", bolge: "", sira: "oyun", ben: false };
 const FE = { q: "", rol: "" }, FA = { q: "", kat: "" };
-const EN = { sal: Math.max(...SILAH.map(x => x.sal || 0)), gk: Math.max(...SILAH.map(x => x.gk || 0)) };
 
+/* seviye: her seviye başlangıç değerinin %10'unu ekler, 10. ve 20. seviyeden sonra malzeme değişir */
+const TAVAN = 30, KILIT = [5, 10, 15, 25], bin = n => n.toLocaleString("tr-TR");
+let seviye = 1;
+const GUC = x => x.edge ? EDGEGUC[x.id] && { v: [EDGEGUC[x.id][0]], yk: [EDGEGUC[x.id][1], EDGEGUC[x.id][2], 0], m: METAL.edge[EDGEGUC[x.id][3]], son: .5 } : { v: x.sl, yk: x.yk, m: METAL[x.tip], kd: x.kd, sd: x.sd, son: 0 };
+const kat_ = (g, l) => 1 + (l - 1 + (g.kd && l > 1 ? 1 : 0)) / 10;
+const deger = (g, l, i = 0) => Math.round(g.v[i] * kat_(g, l) + 1e-6);
+const TOZ = [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10, 11, 12, 13, 14, 15, 16, 17, 19, 21, 23], ADET = [1, 1, 2, 2, 3, 3, 3, 4, 4, 4];
+/* l. seviyeye çıkmanın bedeli: [Remnant Dust, malzeme kademesi, metal, solvent]; yk'nin 4. değeri 0 ise 30. seviye solvent istemez */
+const bedel = (g, l) => { let [d, m, c, z] = g.yk; if (l === TAVAN && z === 0) c = 0; const k = Math.ceil(l / 10) - 1; if (d === 990 && k === 2) [d, m, c] = [1350, 3, 2]; const n = ADET[(l - 1) % 10]; return [d * (TOZ[l - 2] + (l === TAVAN ? g.son : 0)), k, m * n, c * n]; };
+const SOLV = ["Solvent", "Concentrated Solvent", "Universal Solvent"], EN30 = { sal: 1327, gk: 491, du: 562, edge: 1755 }, enS = x => x.edge ? EN30.edge : EN30.sal;
 /* küçük parçalar */
 const SEKIL = { "□": '<rect x="3" y="3" width="10" height="10"/>', "△": '<path d="M8 2.5 14 13H2z"/>', "○": '<circle cx="8" cy="8" r="5.5"/>', "✕": '<path d="m3.5 3.5 9 9m0-9-9 9"/>' };
 const tusSekil = t => SEKIL[t] ? `<svg viewBox="0 0 16 16" role="img" aria-label="${{ "□": "kare", "△": "üçgen", "○": "yuvarlak", "✕": "çarpı" }[t]}">${SEKIL[t]}</svg>` : t;
 const tus = s => s.replace(/\[(H|A|O|L1|R1|L2|R2)\]/g, (_, k) => `<kbd${SOYLE[k] ? ` title="${SOYLE[k]}"` : ""}>${tusSekil(PLAT[plat][k])}</kbd>`);
+/* tuş dizisi: "H*5 > H", "L1 + A~", "(durum) A / O" */
+const tusz = s => s.split(" / ").map(p => `<span class="dz-t">${p.match(/\([^)]*\)|\S+/g).map((t, i) => {
+  if (t === "+") return '<em class="ar">+</em>'; if (t === ">") return `<em class="son-r">${sim("sag")}</em>`; if (t === "∞") return '<em class="ar" role="img" aria-label="sürer">∞</em>';
+  if (t[0] === "(") return `<em class="ks">${t.slice(1, -1)}</em>`;
+  const [, k, b, n] = t.match(/^(\w\d?)(~)?(?:\*(\d+))?$/), tek = `<span class="ktk t${k}${b ? " bs" : ""}" style="--i:${i}">${tus(`[${k}]`)}${b ? "<small>basılı</small>" : ""}</span>`;
+  return n ? Array.from({ length: +n }, () => tek).join("") : tek;
+}).join("")}</span>`).join('<em class="ya">ya da</em>');
 const SIM = {
   ara: '<circle cx="11" cy="11" r="6.5"/><path d="m20.5 20.5-4.8-4.8"/>', silah: '<path d="M20.5 3.5 10 14M6.5 11.5l6 6M9 15l-5.5 5.5"/>',
   hayalet: '<path d="M12 2.5 14.6 9.4 21.5 12l-6.9 2.6L12 21.5l-2.6-6.9L2.5 12l6.9-2.6z"/>', esya: '<path d="M12 2.5v2"/><circle cx="12" cy="7.5" r="3"/><circle cx="12" cy="15.8" r="5.3"/>',
   boss: '<path d="M5 5c4.5-1.6 9.5-1.6 14 0 .6 7-2 13-7 15.5C7 18 4.4 12 5 5zM8 10l3 1.2M16 10l-3 1.2M10 15.5h4"/>', bolge: '<path d="m2.5 19 6-11 4 7 2.5-4 6.5 8z"/><circle cx="16.5" cy="5.5" r="1.8"/>',
   hikaye: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM9 8.5h6M9 12.5h6"/>', dovus: '<path d="m4 4 16 16M20 4 4 20M3.5 15l5.5 5.5M20.5 15 15 20.5"/>',
   set: '<path d="M4 4h7v7H4zM13 13h7v7h-7zM13 4h7v7h-7zM4 13h7v7H4z"/>', ev: '<path d="M3 10.5 12 4l9 6.5M5.5 9.5V20h13V9.5"/>', kaynak: '<path d="M9.5 14.5 14.5 9.5M8 11l-2.6 2.6a3.7 3.7 0 0 0 5 5L13 16M11 8l2.6-2.6a3.7 3.7 0 0 1 5 5L16 13"/>',
-  oynat: '<path d="M8 5.2v13.6L19 12z"/>', sol: '<path d="m14.5 5-7 7 7 7"/>', sag: '<path d="m9.5 5 7 7-7 7"/>', kapat: '<path d="m6 6 12 12M18 6 6 18"/>', yer: '<path d="M12 21s6.5-6 6.5-11a6.5 6.5 0 0 0-13 0c0 5 6.5 11 6.5 11z"/><circle cx="12" cy="10" r="2.2"/>'
+  asagi: '<path d="M12 4v15m-6-6 6 6 6-6"/>', oynat: '<path d="M8 5.2v13.6L19 12z"/>', sol: '<path d="m14.5 5-7 7 7 7"/>', sag: '<path d="m9.5 5 7 7-7 7"/>', kapat: '<path d="m6 6 12 12M18 6 6 18"/>', yer: '<path d="M12 21s6.5-6 6.5-11a6.5 6.5 0 0 0-13 0c0 5 6.5 11 6.5 11z"/><circle cx="12" cy="10" r="2.2"/>'
 };
 const sim = k => `<svg class="sim" viewBox="0 0 24 24" aria-hidden="true">${SIM[k]}</svg>`;
 const dosya = n => n.toLowerCase().replace(/ó/g, "o").replace(/'/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -57,7 +73,8 @@ const yuz = ad => {
   return i < 0 ? `<span class="yuz bos" aria-hidden="true">${sim("boss")}</span>` : `<span class="yuz" aria-hidden="true" style="background-position:${(i % 10) / 9 * 100}% ${Math.floor(i / 10) / 4 * 100}%"></span>`;
 };
 const bossYuz = (ad, r = "") => BOSSRES[ad] ? `<span class="g yuz-b" data-r="${r}"><img src="gorsel/boss/${BOSSRES[ad]}.webp" width="256" height="256" loading="lazy" decoding="async" alt=""></span>` : yuz(ad);
-const kart = (x, i = 0) => `<a class="s" href="#silah-${x.id}" style="--i:${Math.min(i, 11)}"><span class="g" data-r="${x.bolge}">${thumb(x.id)}${buldum.has(x.id) ? MUHUR : ""}</span><h3>${x.ad}</h3><p class="tr">${x.tr}</p><p class="oz">${tus(x.oz)}</p><p class="m"><span>${x.rol ? ROL[x.rol] : TIP[x.tip]}</span><span class="nk" data-r="${x.bolge}">${BOLGE[x.bolge]}</span></p></a>`;
+const gucSerit = x => { const g = GUC(HEP[x.id]); if (!g) return ""; const a = deger(g, 1), b = deger(g, TAVAN), en = enS(HEP[x.id]); return `<p class="gz" role="img" aria-label="Saldırı: 1. seviyede ${a}, 30. seviyede ${b}"><b>${bin(a)}</b><i style="--a:${(a / en).toFixed(3)};--b:${(b / en).toFixed(3)}"></i><b>${bin(b)}</b></p>`; };
+const kart = (x, i = 0) => `<a class="s" href="#silah-${x.id}" style="--i:${Math.min(i, 11)}"><span class="g" data-r="${x.bolge}">${thumb(x.id)}${buldum.has(x.id) ? MUHUR : ""}</span><h3>${x.ad}</h3><p class="tr">${x.tr}</p><p class="oz">${tus(x.oz)}</p>${gucSerit(x)}<p class="m"><span>${x.rol ? ROL[x.rol] : TIP[x.tip]}</span><span class="nk" data-r="${x.bolge}">${BOLGE[x.bolge]}</span></p></a>`;
 const eKart = (a, i = 0) => `<li style="--i:${Math.min(i, 11)}"><button class="e" data-esya="aks|${kac(a[0])}"><span class="g" data-kt="${a[1]}">${esyaImg("aks", a[0])}</span><h3>${a[0]}</h3><p>${a[2]}</p></button></li>`;
 const canY = s => /^Tüm can/.test(s) ? 100 : +(s.match(/%(\d+) can/) || [])[1] || 0;
 const canCub = i => `<span class="can" role="img" aria-label="1. seviyede yüzde ${canY(i[2])} can, 7. seviyede yüzde ${canY(i[3])}"><i style="--a:${canY(i[2]) / 100};--b:${canY(i[3]) / 100}"></i><em>%${canY(i[2])}<b>%${canY(i[3])}</b></em></span>`;
@@ -90,6 +107,46 @@ const elem = l => `<span class="els">${l.map(e => `<span class="el" data-el="${e
 /* silah bu boss'tan sonra mı ele geçiyor: düşüren boss'un ya da bölgenin sırasına bakar */
 const sonra = (id, b) => { if (TAKTIK[b.ad].d1) return false; const d = BOSSL.findIndex(y => y.x[4] === id); return d >= 0 ? d >= b.i : KB.indexOf(HEP[id].bolge) > b.no; };
 const klip = (b, s) => { const m = (KLIP[b.ad] || {})[s[1]]; if (!m) return ""; const [a, h] = m.includes("#") ? m.split("#") : [TAKTIK[b.ad].k.m, m]; return `<a class="klp" href="https://metabot.gg/tr/phantom-blade-zero/bosses/${a}#move-${h}" target="_blank" rel="noopener" aria-label="${kac(s[1])}: hareketi MetaBot'ta izle">${sim("oynat")}İzle</a>`; };
+/* silah hamleleri: kombolar, tuşlu hamleler, kendiliğinden çalışanlar */
+const svRoz = l => /^\d+$/.test(l) ? `<span class="svr">${l === "10" ? '<i data-k="10"></i><i data-k="20"></i><i data-k="30"></i>' : ""}Sv. ${l}</span>` : l === "L2" ? '<span class="svr ps">Power Surge</span>' : "";
+const hamle = ([l, ad, ac, t, d]) => { const m = Array.isArray(t) ? null : t, liste = Array.isArray(t) ? t : d, say = /^\d+$/.test(l); return `<li class="ham"${say ? ` data-sv="${l}"` : ""}><div class="ham-b"><b>${ad}</b>${svRoz(l)}</div>${m ? `<div class="tusz">${tusz(m)}</div>` : ""}<p>${tus(ac)}</p>${liste ? `<dl class="muh">${liste.map(([a, b]) => `<div><dt>${/^[HA ]+$/.test(a) ? tusz(a) : a}</dt><dd>${b}</dd></div>`).join("")}</dl>` : ""}</li>`; };
+const dizi_ = (k, n) => `<span class="ktk t${k}" style="--i:${n}">${tus(`[${k}]`)}</span>`;
+const akis = x => {
+  const [a, b] = x.n || [], nn = x.nn || [], sat = (k, n) => n ? Array.from({ length: n }, (_, i) => dizi_(k, i)).join("") : `${dizi_(k, 0)}<em class="ks">art arda</em>`;
+  return `<div class="akis"><div class="kz-s"><h3>Normal kombo${a ? ` <small>${a} vuruş</small>` : ""}</h3><div class="kz-t">${sat("H", a)}</div>${nn[0] ? `<p>${nn[0]}</p>` : ""}</div><p class="kz-y">${sim("asagi")}İstediğin vuruştan sonra geçebilirsin</p><div class="kz-s"><h3>Sha-Chi kombosu${b ? ` <small>${b} vuruş</small>` : ""}</h3><div class="kz-t agir">${sat("A", b)}</div><p>${nn[1] ? nn[1] + " " : ""}Tek başına da başlar. Sha-Chi'n yeterse daha sert vurur, gardı daha çok kırar.</p></div></div>`;
+};
+const hamleler = x => { const t = x.b.filter(b => typeof b[3] === "string" || Array.isArray(b[3])), p = x.b.filter(b => !b[3]); return { kom: `${akis(x)}<h3 class="ara-b">Özel hamleler</h3><ul class="hams">${t.map(hamle).join("")}</ul>`, pas: p.length ? `<ul class="hams">${p.map(hamle).join("")}</ul>` : "" }; };
+
+/* seviye ve güç paneli */
+const gucPanel = x => {
+  const g = GUC(x), l = seviye, ek = x.sd ? ["Durum etkisi", x.du, EN30.du] : ["Gard kırma", x.gk, EN30.gk], ol = Array.from({ length: TAVAN }, (_, i) => i + 1);
+  const cu = (i, a, v, en) => `<div class="cu"><dt>${a}</dt><dd><span data-say="${v}" data-dg="${i}">${bin(v)}</span><i style="--d:${v / en}"></i></dd></div>`;
+  return `<section class="b" data-b="guc"><div class="p guc" data-guc="${x.id}"><div class="guc-b"><h2>Seviye ve güç</h2><div class="adimla"><button data-svd="-1" aria-label="Bir seviye indir">−</button><p><small>Seviye</small><b id="svn">${l}</b></p><button data-svd="1" aria-label="Bir seviye çıkar">+</button></div></div>
+<div class="guc-i"><dl class="guc-d">${cu(0, "Saldırı", deger(g, l), enS(x))}${g.v[1] ? cu(1, ek[0], deger(g, l, 1), ek[2]) : ek[1] ? `<div class="cu"><dt>${ek[0]} <small>1. seviyede</small></dt><dd>${ek[1]}</dd></div>` : ""}</dl>
+<div class="guc-g"><div class="sutun" aria-hidden="true">${ol.map(i => `<i style="--h:${(deger(g, i) / enS(x)).toFixed(3)}"${KILIT.includes(i) ? ' class="kl"' : ""}></i>`).join("")}</div><input type="range" id="svr" min="1" max="${TAVAN}" value="${l}" aria-label="Silah seviyesi"><div class="guc-l">${[1, 5, 10, 15, 20, 25, 30].map(i => `<button data-svg="${i}" style="--x:${(i - .5) / TAVAN}" aria-label="${i}. seviye">${i}</button>`).join("")}</div></div></div>
+<div class="guc-a"><div><h3>Bu seviyede</h3><p id="svac"></p></div>${g.yk ? `<div><h3>Sıradaki yükseltme</h3><p id="svso"></p></div><div><h3>Buraya kadar toplam</h3><p id="svma"></p></div>` : ""}</div>
+<details class="svt"><summary>30 seviyenin saldırı gücü</summary><div class="svg">${ol.map(i => `<button data-svg="${i}"><small>Sv. ${i}</small><b>${bin(deger(g, i))}</b></button>`).join("")}</div></details>
+<p class="dip">${x.tk ? `<span class="tek-k">tek kaynak</span> ` : ""}Her seviye başlangıç saldırısının %10'unu ekler. Zorluk seçimi ve aksesuarlar bu sayılara dahil değil. İlk turda sınır 30. New Game+'ta aynı silahı yeniden bulunca sınır 5 artar, en çok 60 olur.${x.id === "wooden-sanguine" ? " Bu silahın gard kırma değeri için kaynaklar 80 ve 94 diye ayrılıyor, o yüzden yazmadık." : ""}${g.yk ? "" : " Yükseltme bedelini doğrulayan kaynak bulamadık."}</p></div></section>`;
+};
+const malz = (g, t) => t.map(([d, m, c], k) => [m && `${m} ${g.m[k]}`, c && `${c} ${SOLV[k]}`]).flat().filter(Boolean).join(", ");
+/* seviyeyi değiştirir, sayfayı yeniden çizmeden günceller */
+function svYaz(l, ilk) {
+  const p = $("[data-guc]"); if (!p) return; const x = HEP[p.dataset.guc], g = GUC(x), once = seviye; seviye = l = Math.max(1, Math.min(TAVAN, l));
+  $("#svn").textContent = l; const r = $("#svr"); r.value = l; r.setAttribute("aria-valuetext", `${l}. seviye, saldırı ${deger(g, l)}`);
+  $$("[data-svd]", p).forEach(b => b.disabled = b.dataset.svd < 0 ? l === 1 : l === TAVAN);
+  $$(".sutun i", p).forEach((s, i) => { s.classList.toggle("d", i < l); s.classList.toggle("bu", i === l - 1); });
+  $$("[data-svg]", p).forEach(b => +b.dataset.svg === l ? b.setAttribute("aria-current", "true") : b.removeAttribute("aria-current"));
+  if (!ilk) $$("[data-dg]", p).forEach(s => { const i = +s.dataset.dg, v = deger(g, l, i), en = i ? (x.sd ? EN30.du : EN30.gk) : enS(x); s.dataset.say = v; s.dataset.dur = 1; s.textContent = bin(v); const c = s.closest(".cu"); c.classList.remove("bekle"); $("i", c).style.setProperty("--d", v / en); });
+  const ac = x.b.filter(b => b[0] === String(l)).map(b => x.edge ? tus(b[1].replace(/\.$/, "")) : `<b>${b[1]}</b> açılır`), on = x.b.find(b => b[0] === "10"), sonra = KILIT.find(k => k > l && x.b.some(b => b[0] === String(k)));
+  if ((l === 20 || l === 30) && on) ac.push(x.edge ? "10. seviye becerisi güçlenir" : `<b>${on[1]}</b> güçlenir`);
+  $("#svac").innerHTML = `${ac.length ? ac.join(". ") + "." : l === 1 ? "Silahı aldığın andaki güç." : `Başlangıcın ${kat_(g, l).toLocaleString("tr-TR")} katı saldırı.`}${sonra ? ` <span>Yeni beceri ${sonra}. seviyede.</span>` : ""}`;
+  if (g.yk) {
+    const top = [[0, 0], [0, 0], [0, 0]].map(() => [0, 0, 0]); let toz = 0; for (let i = 2; i <= l; i++) { const [d, k, m, c] = bedel(g, i); toz += d; top[k][1] += m; top[k][2] += c; }
+    $("#svma").innerHTML = l === 1 ? "Henüz harcama yok." : `<b>${bin(toz)}</b> Remnant Dust <span>${malz(g, top)}</span>`;
+    if (l === TAVAN) $("#svso").innerHTML = "İlk turun sınırındasın."; else { const [d, k, m, c] = bedel(g, l + 1), t = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; t[k] = [d, m, c]; $("#svso").innerHTML = `<b>+${deger(g, l + 1) - deger(g, l)}</b> saldırı, <b>${bin(d)}</b> Remnant Dust <span>${malz(g, t)}</span>`; }
+  }
+  $$("[data-sv]", sayfa).forEach(h => { const n = +h.dataset.sv; h.classList.toggle("kil", n > l); h.classList.toggle("yeni", !ilk && n > once && n <= l); $$("[data-k]", h).forEach(i => i.classList.toggle("d", +i.dataset.k <= l)); });
+}
 const tekK = s => s[0] === "~" ? `${s.slice(1)} <small class="tk">tek kaynak</small>` : s;
 const bossKart = (x, r) => { const z = TAKTIK[x[0]].z; return `<li class="boss" data-r="${r}">${bossYuz(x[0], r)}<div><h3><a href="#boss-${dosya(x[0])}">${x[0]}${sim("sag")}</a></h3>${z ? `<p class="zy">Zayıf: ${elem(z)}</p>` : ""}${x[2] ? `<span class="et">İsteğe bağlı</span>` : ""}${x[3] ? `<p>${x[3]}</p>` : ""}</div>${odul(x)}</li>`; };
 const bossBolge = l => l.map(([a, b]) => { const k = BADI[a] || ""; return `<section class="bolge" id="b-${dosya(a)}"><header class="serlevha${TABLOSU.has(k) ? "" : " duz"}" data-r="${k}">${tablo(k)}<h2>${a}</h2>${k ? `<a class="dug" href="#bolge-${k}">Bölgeye bak${sim("sag")}</a>` : ""}</header><ul class="bosslar">${b.map(x => bossKart(x, k)).join("")}</ul></section>`; }).join("");
@@ -114,7 +171,7 @@ const GOV = {
   silahlar() {
     const sec = (id, ad, ilk, o, v) => `<label class="sec"><span>${ad}</span><select id="${id}">${ilk ? `<option value="">${ilk}</option>` : ""}${o.map(([k, a]) => `<option value="${k}"${v === k ? " selected" : ""}>${a}</option>`).join("")}</select></label>`;
     return `${bas("Silahlar", "İki ana silah taşırsın. Birine dokun: nasıl kullanılır, nereden alınır, neyle iyi gider.", sekme(SILAHSEK, "silahlar"))}<section class="b liste">
-<div class="arac">${alan("fq", "Ad ya da özellik", F.q)}<button class="suz-ac" aria-expanded="false" aria-controls="suz"><svg class="sim" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>Süz<b id="suzn"></b></button><div id="suz"><div>${sec("ftip", "Tür", "Hepsi", Object.entries(TIP), F.tip)}${sec("fbolge", "Bölge", "Hepsi", Object.entries(BOLGE), F.bolge)}${sec("fsira", "Sıra", "", [["oyun", "Oyundaki"], ["oy", "En çok S alan"], ["kolay", "Önce kolay"]], F.sira)}<button id="fben" class="anahtar" aria-pressed="${F.ben}"><i></i>Bende olanlar</button></div></div></div>${cipler(STIL, F.stil, "stil")}<p class="say" id="say" aria-live="polite"></p><div class="izgara" id="liste"></div></section>`;
+<div class="arac">${alan("fq", "Ad ya da özellik", F.q)}<button class="suz-ac" aria-expanded="false" aria-controls="suz"><svg class="sim" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>Süz<b id="suzn"></b></button><div id="suz"><div>${sec("ftip", "Tür", "Hepsi", Object.entries(TIP), F.tip)}${sec("fbolge", "Bölge", "Hepsi", Object.entries(BOLGE), F.bolge)}${sec("fsira", "Sıra", "", [["oyun", "Oyundaki"], ["guc", "En yüksek saldırı"], ["oy", "En çok S alan"], ["kolay", "Önce kolay"]], F.sira)}<button id="fben" class="anahtar" aria-pressed="${F.ben}"><i></i>Bende olanlar</button></div></div></div>${cipler(STIL, F.stil, "stil")}<p class="say" id="say" aria-live="polite"></p><div class="izgara" id="liste"></div></section>`;
   },
   hayalet() {
     return `${bas("Silahlar", `Hayalet Silahın oyundaki adı Phantom Edge. İki tane takar, ${tus("[R2]")} ile kullanırsın. Remnant Spark harcarlar.`, sekme(SILAHSEK, "hayalet"))}<section class="b liste"><div class="arac">${alan("feq", "Hayalet Silah ara", FE.q)}</div>${cipler(ROL, FE.rol, "rol")}<p class="say" id="esay" aria-live="polite"></p><div class="izgara" id="eliste"></div></section>
@@ -124,14 +181,15 @@ const GOV = {
     const x = HEP[id]; if (!x) return GOV.silahlar();
     const dizi = x.edge ? EDGE : SILAH, i = dizi.findIndex(y => y.id === id), o = dizi[i - 1], s = dizi[i + 1], ust = x.edge ? "hayalet" : "silahlar";
     const kokler = SILAH.filter(y => y.form === id), zor = ["", "Kolay", "Orta", "Zor"][x.zor];
-    const cubuk = (a, v, en) => v ? `<div class="cu"><dt>${a}</dt><dd aria-label="${v}"><span data-say="${v}">${v}</span><i style="--d:${v / en}"></i></dd></div>` : "";
     const bilgi = x.edge ? `<div><dt>Görevi</dt><dd>${ROL[x.rol]}</dd></div><div><dt>Bölge</dt><dd>${BOLGE[x.bolge]}</dd></div><div><dt>KeenGamer sırası</dt><dd>${x.kg}</dd></div>`
-      : `${cubuk("Başlangıç saldırısı", x.sal, EN.sal)}${cubuk("Gard kırma", x.gk, EN.gk)}${cubuk("Durum etkisi", x.du, 150)}<div><dt>Tür</dt><dd>${TIP[x.tip]}</dd></div><div><dt>Öğrenmesi</dt><dd>${zor}</dd></div><div><dt>S veren liste</dt><dd>${x.oy}/6 ${cent(x.oy)}</dd></div>`;
+      : `<div><dt>Tür</dt><dd>${TIP[x.tip]}</dd></div><div><dt>Öğrenmesi</dt><dd>${zor}</dd></div><div><dt>S veren liste</dt><dd>${x.oy}/6 ${cent(x.oy)}</dd></div>`;
     const bol = [];
     const ekle = (k, ad, ic, sinif = "") => { bol.push([k, ad]); return `<section data-b="${k}" class="p ${sinif}">${ic.startsWith("<header") ? ic : `<h2>${ad}</h2>${ic}`}</section>`; };
-    const sol = (x.edge ? "" : ekle("nasil", "Nasıl kullanılır", `<ol class="adim">${x.nasil.map((n, k) => `<li><b>${k + 1}</b><span>${tus(n)}</span></li>`).join("")}</ol>`))
-      + ekle("bec", x.edge ? "Kullanımı ve becerileri" : "Beceriler", `<ul class="iplik">${x.b.map(b => { const e = b.length === 2 ? ["", ...b] : b, l = x.edge ? b[0] : e[0], sv = /^\d+$/.test(l); return `<li${sv ? "" : ' class="oz-b"'}><span>${sv ? `<small>Sv.</small>${l}` : tus(l.replace(/^L2/, "[L2]"))}</span><div>${x.edge ? tus(b[1]) : `<b>${b[1]}</b><p>${tus(b[2])}</p>`}</div></li>`; }).join("")}</ul>`);
-    const sag = ekle("al", "Nereden alınır", `<header data-r="${x.bolge}">${tablo(x.bolge, "-k")}<h2>Nereden alınır</h2></header><p>${x.al}</p>${x.kacar ? `<p class="uyar"><b>Kaçırılabilir.</b> Village of Lu'dan ayrılmadan al.</p>` : ""}${x.form ? `<p>Temel silah: ${link(x.form)}</p>` : ""}<a class="dug" href="#bolge-${x.bolge}">${BOLGE[x.bolge]}${sim("sag")}</a>`, "al")
+    const guc = GUC(x) ? (bol.push(["guc", "Güç"]), gucPanel(x)) : "", hm = x.edge ? null : hamleler(x);
+    const kom = hm && ekle("kom", "Kombolar", hm.kom), nasil = x.edge ? "" : ekle("nasil", "Nasıl kullanılır", `<ol class="adim">${x.nasil.map((n, k) => `<li><b>${k + 1}</b><span>${tus(n)}</span></li>`).join("")}</ol>`);
+    const sol = x.edge ? ekle("bec", "Kullanımı ve becerileri", `<ul class="iplik">${x.b.map(b => { const sv = /^\d+$/.test(b[0]); return `<li${sv ? ` data-sv="${b[0]}"` : ' class="oz-b"'}><span>${sv ? `<small>Sv.</small>${b[0]}` : tus(b[0])}</span><div>${tus(b[1])}</div></li>`; }).join("")}</ul>`)
+      : kom + (hm.pas ? ekle("pas", "Pasif beceriler", hm.pas) : "");
+    const sag = nasil + ekle("al", "Nereden alınır", `<header data-r="${x.bolge}">${tablo(x.bolge, "-k")}<h2>Nereden alınır</h2></header><p>${x.al}</p>${x.kacar ? `<p class="uyar"><b>Kaçırılabilir.</b> Village of Lu'dan ayrılmadan al.</p>` : ""}${x.form ? `<p>Temel silah: ${link(x.form)}</p>` : ""}<a class="dug" href="#bolge-${x.bolge}">${BOLGE[x.bolge]}${sim("sag")}</a>`, "al")
       + ekle("tav", "Tavsiyeler", `<ul class="mad">${[].concat(x.ipucu).map(t => `<li>${tus(t)}</li>`).join("")}${x.kesif ? `<li><b>Keşifte:</b> ${x.kesif}</li>` : ""}</ul>`)
       + (x.tav ? ekle("ruh", "Ruh tavlama", `<div class="ruh">${id === "heartrend-pipa" ? "" : slot("mal", x.edge ? x.tav : x.tav[0])}<div>${x.edge ? `<p><b>${x.tav}</b> gerekir.${x.tavE ? " " + tus(x.tavE) : ""}</p>` : `<p><b>${x.tav[0]}</b> ve 5.000 Remnant Dust ile <b>${x.tav[1]}</b> açılır. ${tus(x.tav[2])}</p>`}${kokler.length ? `<p>Yeni biçim: ${kokler.map(k => link(k.id)).join(", ")}</p>` : ""}</div></div>`) : "");
     const es = x.es ? `<section class="b" data-b="es"><h2>İkinci silah olarak bunları dene</h2><div class="izgara sira">${x.es.map(e => kart(HEP[e])).join("")}</div></section>` : "";
@@ -140,7 +198,8 @@ const GOV = {
     return `<section class="vitrin" data-r="${x.bolge}"><div class="vit"><a class="geri" href="#${ust}">${sim("sol")}${x.edge ? "Hayalet Silahlar" : "Ana silahlar"}</a><figure class="buyuk${YATIK.has(id) ? " en" : ""}">${RES(id)}</figure><div class="kim-s"><h1>${x.ad}</h1><p class="tr">${x.tr}</p><p class="oz">${tus(x.oz)}</p>${x.edge ? "" : `<button class="bende" data-buldum="${id}" aria-pressed="${buldum.has(id)}">${MUHUR}<span>${buldum.has(id) ? "Bende var" : "Bende var olarak işaretle"}</span></button>`}${NOT[id] ? `<p class="dip">${NOT[id]}</p>` : ""}</div></div></section>
 <dl class="kunye${x.edge ? " az" : ""}">${bilgi}</dl>
 <div class="ic"><div class="ic-l">${bol.map(([k, a], n) => `<button data-bolum="${k}"${n ? "" : ' aria-current="true"'}>${a}</button>`).join("")}</div>${tusSec()}</div>
-<section class="b govde"><div>${sol}</div><div>${sag}</div></section>${es}
+${guc}
+<section class="b govde${x.edge ? "" : " sil-g"}"><div>${sol}</div><div>${sag}</div></section>${es}
 <nav class="komsu" aria-label="Diğer silahlar">${yan(o, "Önceki", "on")}${yan(s, "Sonraki", "so")}</nav>`;
   },
   esyalar() {
@@ -217,7 +276,7 @@ ${bl("Boss'lar", c.boss, `${c.gec ? `<details class="sir"><summary>Oyun sonu bos
     return `${bas("Hazır setler", "Kaynaklardaki setlerden ve silahların özelliklerinden derledim. Başlangıç noktası olarak kullan, elindekine göre değiştir.")}<section class="b liste setler">${SET.map(([a, k, s, e, ak, n]) => `<article class="p"><div class="set-s">${s.map(i => `<a href="#silah-${i}"><span class="g" data-r="${HEP[i].bolge}">${thumb(i)}</span><b>${HEP[i].ad}</b></a>`).join("")}</div><div class="set-y"><h2>${a}</h2><p class="m">${k}</p><p>${n}</p><ul>${e.map(i => `<li><a href="#silah-${i}">${ufak(i)}<span>${HEP[i].ad}</span></a></li>`).join("")}${ak.split(", ").map(i => `<li>${AKS[i] ? `<button data-esya="aks|${kac(i)}">${slot("aks", i)}<span>${i}</span></button>` : `<p><span>${i}</span></p>`}</li>`).join("")}</ul></div></article>`).join("")}</section>`;
   },
   kaynaklar() {
-    const k = [["kungfupunk.com", "https://kungfupunk.com/weapons", "Beceriler, seviye açılımları, sıralama oyları, set fikirleri"], ["AllThings.How", "https://allthings.how/phantom-blade-zero-weapons-list/", "Tuşlar, oyundaki beceri metinleri, silah yerleri, aksesuarlar, ilaçlar, boss'lar, sonlar"], ["metabot.gg", "https://metabot.gg/en/phantom-blade-zero", "İlaç, boss, Outlaw Warblade ve One-Eyed Bow görselleri"], ["React Bits", "https://reactbits.dev", "Işık, kaydırma, açılan harita ve sayaç hareketlerinin fikri"], ["metabot.gg boss sayfaları", "https://metabot.gg/en/phantom-blade-zero/bosses", "Boss saldırılarının renkleri, süreleri ve element dirençleri"], ["guiapbz, kungfupunk, phantomblade.xyz, mapmaster, pbzguide, Raider King", "https://guiapbz.quest/en/bosses/", "Boss taktikleri. Her sayfanın altında kendi kaynakları var"], ["KeenGamer", "https://www.keengamer.com/articles/guides/phantom-blade-zero-best-weapons-tier-list/", "Silah ve Hayalet Silah sıralaması, boss ödülleri"], ["thephantombladezero.wiki", "https://thephantombladezero.wiki/weapons/all-weapons-list/", "Silah türleri, başlangıç değerleri, ruh tavlama malzemeleri"], ["thegameswiki.com", "https://thegameswiki.com/phantom-blade-zero/wiki/weapons", "Başlangıç saldırı ve gard kırma değerleri"], ["GamesRadar", "https://www.gamesradar.com/games/action-rpg/phantom-blade-zero-tips/", "Genel oynanış tavsiyeleri"], ["Wikipedia", "https://en.wikipedia.org/wiki/Phantom_Blade_Zero", "Oyun ve hikâye özeti"], ["Millî Gazete", "https://www.milligazete.com.tr/phantom-blade-zero-turkce-yama-cikti-mi-nereden-indirilir-nasil-kurulur-ps5te-calisir-mi", "Türkçe dil desteğinin durumu"]];
+    const k = [["kungfupunk.com", "https://kungfupunk.com/weapons", "Beceriler, seviye açılımları, sıralama oyları, set fikirleri"], ["AllThings.How", "https://allthings.how/phantom-blade-zero-weapons-list/", "Tuşlar, oyundaki beceri metinleri, silah yerleri, aksesuarlar, ilaçlar, boss'lar, sonlar"], ["metabot.gg", "https://metabot.gg/en/phantom-blade-zero", "İlaç, boss, Outlaw Warblade ve One-Eyed Bow görselleri"], ["React Bits", "https://reactbits.dev", "Işık, kaydırma, açılan harita ve sayaç hareketlerinin fikri"], ["metabot.gg boss sayfaları", "https://metabot.gg/en/phantom-blade-zero/bosses", "Boss saldırılarının renkleri, süreleri ve element dirençleri"], ["guiapbz, kungfupunk, phantomblade.xyz, mapmaster, pbzguide, Raider King", "https://guiapbz.quest/en/bosses/", "Boss taktikleri. Her sayfanın altında kendi kaynakları var"], ["metabot.gg silah sayfaları", "https://metabot.gg/en/phantom-blade-zero/weapons", "Kombo tuşları, seviye çarpanı ve yükseltme bedelleri"], ["pbz.gg", "https://pbz.gg/weapons/", "Kombo uzunlukları ve 1-30 arası seviye tablolarının karşılaştırması"], ["Raider King silah listesi", "https://raiderking.com/phantom-blade-zero-all-weapons-phantom-edges-list-locations-elements-stats/", "Tavlanmış silahların değerleri"], ["KeenGamer", "https://www.keengamer.com/articles/guides/phantom-blade-zero-best-weapons-tier-list/", "Silah ve Hayalet Silah sıralaması, boss ödülleri"], ["thephantombladezero.wiki", "https://thephantombladezero.wiki/weapons/all-weapons-list/", "Silah türleri, başlangıç değerleri, ruh tavlama malzemeleri"], ["thegameswiki.com", "https://thegameswiki.com/phantom-blade-zero/wiki/weapons", "Başlangıç saldırı ve gard kırma değerleri"], ["GamesRadar", "https://www.gamesradar.com/games/action-rpg/phantom-blade-zero-tips/", "Genel oynanış tavsiyeleri"], ["Wikipedia", "https://en.wikipedia.org/wiki/Phantom_Blade_Zero", "Oyun ve hikâye özeti"], ["Millî Gazete", "https://www.milligazete.com.tr/phantom-blade-zero-turkce-yama-cikti-mi-nereden-indirilir-nasil-kurulur-ps5te-calisir-mi", "Türkçe dil desteğinin durumu"]];
     return `${bas("Kaynaklar", "Bilgiler 28 Aralık 2026'da İngilizce hayran wikilerinden ve oyun sitelerinden derlendi. Oyun güncellenirse sayılar değişebilir.")}<section class="b liste govde"><div><section class="p"><h2>Ne nereden</h2><dl class="cift tek">${k.map(([a, u, n]) => `<div><dt><a href="${u}">${a}</a></dt><dd>${n}</dd></div>`).join("")}</dl></section></div><div><section class="p"><h2>Bilmen gerekenler</h2><ul class="mad"><li>"Nasıl kullanılır" adımları, becerilerin açıklamalarından yazılmış yorumumdur. Oyunda tek tek denenmedi.</li><li>Öğrenme zorluğu, ikinci silah önerileri ve Hayalet Silah grupları da bu sitenin yorumudur.</li><li>28 Aralık 2026'da silah becerileri ve tuşlar ikinci bir kaynakla, oyundaki beceri metinlerini aktaran AllThings.How ile tek tek karşılaştırıldı. İlk kaynak infaz tuşunu R1 diye yazıyordu. Doğrusu PlayStation'da ○, Xbox'ta B, PC'de E. R1 kaçınmadır.</li><li>Başlangıç değerleri 1. seviye silah kartlarından. Freezing Chaos ve tavlanmış üç biçimin değeri bulunamadı, o yüzden boş.</li><li>Chaos Iron Fragment II'nin kimden düştüğünde kaynaklar ayrılıyor: Yucong ya da Aberrant Three-faced Puppet. İkisi de aynı yerde, Triple Threat görevinde.</li><li>Oyun görselleri © PARAWULIN PRODUCTION LIMITED / S-GAME. Silah, aksesuar, malzeme, karakter ve bölge haritası görselleri kungfupunk.com, ilaç, boss, Outlaw Warblade ve One-Eyed Bow görselleri metabot.gg üzerinden alındı. Silah ve eşyaların düz zemini kaldırıldı.</li><li>Tavlanmış üç biçim de temel silahın görselini kullanıyor.</li><li>Vessel Restorative'in kaç kullanımlık olduğunda kaynaklar anlaşamıyor (1 ya da 2).</li></ul></section></div></section>`;
   }
 };
@@ -309,12 +368,18 @@ function sayAc() {
   sayGoz?.disconnect(); const l = $$("[data-say]"); if (!l.length || az.matches) return;
   sayGoz = new IntersectionObserver(es => es.forEach(e => {
     if (!e.isIntersecting) return; const s = e.target, v = +s.dataset.say; let ilk = 0; sayGoz.unobserve(s); s.closest(".cu").classList.remove("bekle");
-    const say = z => { ilk ||= z; const k = Math.min(1, (z - ilk) / 1000); s.textContent = Math.round(v * (1 - (1 - k) ** 3)); if (k < 1 && s.isConnected) requestAnimationFrame(say); };
+    const say = z => { ilk ||= z; const k = Math.min(1, (z - ilk) / 1000); if (s.dataset.dur) return; s.textContent = bin(Math.round(v * (1 - (1 - k) ** 3))); if (k < 1 && s.isConnected) requestAnimationFrame(say); };
     requestAnimationFrame(say);
   }), { rootMargin: "0px 0px -40px" });
   l.forEach(s => { s.textContent = "0"; s.closest(".cu").classList.add("bekle"); sayGoz.observe(s); });
 }
+/* kombo tuşları görününce sırayla basılır */
+function akisAc(a) {
+  if (az.matches) return; a.classList.add("bek");
+  const g = new IntersectionObserver(es => { if (!es.some(e => e.isIntersecting)) return; g.disconnect(); a.classList.replace("bek", "gor"); }, { threshold: .4 }); g.observe(a);
+}
 function canlan(yeni) {
+  const ks = $(".akis"); if (ks && yeni) akisAc(ks);
   const v = $(".vitrin"), d = $(".dizi"), a = $(".akor");
   if (v) isikAc(v); if (d) diziAc(d); if (a) akorAc(a); if (yeni) sayAc();
 }
@@ -326,7 +391,7 @@ const sil = v => v ? ` <button data-sil>Temizle</button>` : "";
 function ciz() {
   if ($("#liste")) {
     let l = SILAH.filter(x => (!F.tip || x.tip === F.tip) && (!F.stil || x.stil.includes(F.stil)) && (!F.bolge || x.bolge === F.bolge) && (!F.ben || buldum.has(x.id)) && uy(F.q, x.ad, x.tr, x.oz, ...x.stil.map(s => STIL[s]), ...x.b.flat()));
-    if (F.sira === "oy") l = [...l].sort((a, b) => b.oy - a.oy); if (F.sira === "kolay") l = [...l].sort((a, b) => a.zor - b.zor);
+    if (F.sira === "guc") l = [...l].sort((a, b) => b.sl[0] - a.sl[0]); if (F.sira === "oy") l = [...l].sort((a, b) => b.oy - a.oy); if (F.sira === "kolay") l = [...l].sort((a, b) => a.zor - b.zor);
     const n = !!F.tip + !!F.bolge + F.ben + (F.sira !== "oyun");
     $("#suzn").textContent = n || "";
     $("#say").innerHTML = (l.length ? `${l.length} silah` : F.ben && !buldum.size ? "Henüz silah işaretlemedin. Silah sayfasındaki düğmeyle ekleyebilirsin." : "Bu süzgeçlere uyan silah yok.") + sil(F.q || F.stil || n);
@@ -380,7 +445,7 @@ function yerles(h, y) {
   const ait = s ? "silahlar" : AIT[g] || g;
   $$("#ust nav a, #alt a, #menu a").forEach(a => a.hash === "#" + ait ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   const sk = $(".sekme [aria-current]"); if (sk) sk.parentElement.scrollLeft = sk.offsetLeft - 60;
-  const yeni = simdi !== h; simdi = h; scrollTo(0, y); izle(); ustBar(); canlan(yeni);
+  const yeni = simdi !== h; simdi = h; svYaz(seviye, 1); scrollTo(0, y); izle(); ustBar(); canlan(yeni);
 }
 function git() {
   const h = adres(), geri = performance.now() - tik > 1500, y = geri ? yer[h] || 0 : 0, once = simdi;
@@ -406,7 +471,7 @@ addEventListener("scroll", ustBar, { passive: true });
 addEventListener("hashchange", git);
 
 sayfa.addEventListener("input", e => {
-  const t = e.target, o = { fq: [F, "q"], ftip: [F, "tip"], fbolge: [F, "bolge"], fsira: [F, "sira"], feq: [FE, "q"], faq: [FA, "q"] }[t.id];
+  const t = e.target; if (t.id === "svr") return svYaz(+t.value); const o = { fq: [F, "q"], ftip: [F, "tip"], fbolge: [F, "bolge"], fsira: [F, "sira"], feq: [FE, "q"], faq: [FA, "q"] }[t.id];
   if (o) { o[0][o[1]] = t.value; ciz(); }
 });
 document.addEventListener("click", e => {
@@ -422,6 +487,7 @@ document.addEventListener("click", e => {
   const ortala = p => { if (p.scrollWidth > p.clientWidth) p.scrollTo({ left: t.offsetLeft - p.offsetLeft - p.clientWidth / 2 + t.offsetWidth / 2, behavior: az.matches ? "auto" : "smooth" }); };
   const sec = (o, k, v) => { o[k] = v; $$("button", t.parentElement).forEach(b => b.setAttribute("aria-pressed", b === t)); ortala(t.parentElement); ciz(); };
   if (d.esya) return esyaAc(d.esya);
+  if (d.svd) return svYaz(seviye + +d.svd); if (d.svg) return svYaz(+d.svg);
   if ("ac" in d) ac(d.ac === "ara" ? dAra : dMenu);
   if ("kapat" in d) kapat();
   if ("dene" in d) { gen.value = d.dene; ara(); gen.focus(); }
